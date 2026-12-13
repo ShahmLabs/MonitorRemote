@@ -1,0 +1,6 @@
+.gradle/
+**/build/
+host/bin/
+host/obj/
+local.properties
+remote.key

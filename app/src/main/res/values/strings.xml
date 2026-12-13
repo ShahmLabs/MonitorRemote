@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Monitor Remote</string>
+    <string name="title">Monitor</string>
+    <string name="on">Turn on</string>
+    <string name="off">Turn off</string>
+    <string name="connecting">Connecting…</string>
+    <string name="ready">PC connected</string>
+    <string name="sent">%1$s command sent</string>
+    <string name="failed">Command failed. Try again.</string>
+    <string name="offline">PC unreachable. Check Tailscale.</string>
+</resources>
