@@ -7,6 +7,15 @@ $state = "$logs\health.json"
 $history = "$logs\transitions.jsonl"
 $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+function ConvertFrom-MonitorState([string]$json) {
+    try { $record = $json | ConvertFrom-Json }
+    catch [ArgumentException] { return }
+    if ($record.tries -isnot [array]) { return }
+    foreach ($stamp in $record.tries) {
+        if ($stamp -isnot [long] -or $stamp -gt $now) { return }
+    }
+    return $record
+}
 function Get-MonitorHost {
     Get-Process -Name MonitorRemote -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.SessionId -eq $session }
 }
@@ -18,7 +27,17 @@ function Test-MonitorRoute([string]$uri) {
 }
 $guard = [IO.File]::Open("$logs\watch.lock",'OpenOrCreate','ReadWrite','None')
 try {
-    $prior = if (Test-Path $state) { Get-Content $state -Raw | ConvertFrom-Json }
+    $prior = $null
+    if (Test-Path $state) {
+        $prior = ConvertFrom-MonitorState (Get-Content $state -Raw)
+    }
+    if ($null -eq $prior -and (Test-Path $history)) {
+        $rows = @(Get-Content $history -Tail 4)
+        for ($i = $rows.Count - 1; $i -ge 0; $i--) {
+            $prior = ConvertFrom-MonitorState $rows[$i]
+            if ($null -ne $prior) { break }
+        }
+    }
     $tries = @($prior.tries | Where-Object { $_ -gt ($now - 1800) })
     $action = 'none'
     $hostState = 'missing'
