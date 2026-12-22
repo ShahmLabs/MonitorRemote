@@ -83,13 +83,12 @@ public class MainActivity extends Activity {
             status.setText(command?"Turning on…":"Turning off…");
         }
         io.execute(()->{
-            String error=command==null?null:Remote.command(command);
-            if(command!=null && error==null) SystemClock.sleep(550);
-            Remote.Status s=Remote.check();
+            int code=command==null?0:Remote.command(command);
+            Remote.Status result=Remote.check();
             main.post(()->{
                 busy=false;
                 if(isDestroyed()) return;
-                MonitorJob.observe(this,s);
+                Remote.Status s=MonitorJob.observe(this,result);
                 controls(true);
                 Boolean next=queued;
                 queued=null;
@@ -103,7 +102,7 @@ public class MainActivity extends Activity {
                 int delay=failures==0?4:Math.min(30,2<<failures);
                 power.setText(!s.connected()?"Offline":"on".equals(s.power)?"Display on":
                     "off".equals(s.power)?"Display off":"dim".equals(s.power)?"Display dimmed":"Power unknown");
-                status.setText(error!=null?error:s.connected()?s.message:s.message+"\nRetrying in "+delay+"s");
+                status.setText(s.describe(command,code,delay));
                 version=s.version;
                 update.setVisibility(version>BuildConfig.VERSION_CODE?View.VISIBLE:View.GONE);
                 if(visible) main.postDelayed(poll,delay*1000L);

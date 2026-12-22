@@ -27,33 +27,48 @@ final class Remote {
     }
 
     static final class Status {
+        final long started;
         final String power, message;
         final int version;
         final JSONArray changes;
-        Status(String power, String message, int version, JSONArray changes) {
+        Status(long started, String power, String message, int version, JSONArray changes) {
+            this.started=started;
             this.power=power;
             this.message=message;
             this.version=version;
             this.changes=changes;
         }
         boolean connected() { return power!=null; }
+
+        String describe(Boolean command, int code, int delay) {
+            if(!connected()) {
+                String prefix=command==null?"":code==200?"Command accepted · ":"Command unconfirmed · ";
+                return prefix+message+"\nRetrying in "+delay+"s";
+            }
+            if(command==null || "unknown".equals(power)) return message;
+            if(code==401 || code==403) return error(code);
+            if((command?"on":"off").equals(power)) return message;
+            if(code==503) return "PC connected · check monitor power and DDC/CI";
+            return code==200?"PC connected · display state changed":"PC connected · command unconfirmed";
+        }
     }
 
     static Status check() {
+        long started=System.nanoTime();
         HttpsURLConnection c=null;
         try {
             c=open("status",false);
             int code=c.getResponseCode();
-            if (code==404) return new Status("unknown","PC connected · host update required",0,null);
-            if (code!=200) return new Status(null,error(code),0,null);
+            if (code==404) return new Status(started,"unknown","PC connected · host update required",0,null);
+            if (code!=200) return new Status(started,null,error(code),0,null);
             try (BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))) {
                 String json=r.readLine();
                 if(json==null) throw new IOException("Empty response");
                 JSONObject data=new JSONObject(json);
-                return new Status(data.getString("power"),"PC connected",data.getInt("version"),data.getJSONArray("changes"));
+                return new Status(started,data.getString("power"),"PC connected",data.getInt("version"),data.getJSONArray("changes"));
             }
         } catch (IOException | JSONException e) {
-            return new Status(null,"PC unreachable · check Tailscale",0,null);
+            return new Status(started,null,"PC unreachable · check Tailscale",0,null);
         } finally { if(c!=null) c.disconnect(); }
     }
 
@@ -63,15 +78,14 @@ final class Remote {
         return "PC returned HTTP "+code;
     }
 
-    static String command(boolean on) {
+    static int command(boolean on) {
         HttpsURLConnection c=null;
         try {
             c=open(on?"on":"off",true);
             c.getOutputStream().close();
-            int code=c.getResponseCode();
-            return code==200 ? null : error(code);
+            return c.getResponseCode();
         } catch(IOException e) {
-            return "Command unconfirmed · check the display state";
+            return 0;
         } finally { if(c!=null) c.disconnect(); }
     }
 

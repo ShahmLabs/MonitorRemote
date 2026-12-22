@@ -36,7 +36,11 @@ public final class MonitorJob extends JobService {
         return false;
     }
 
-    static void observe(Context c, Remote.Status status) {
+    // Both callers post to the main thread. A delayed poll must not undo a newer result.
+    private static Remote.Status latest;
+    static Remote.Status observe(Context c, Remote.Status status) {
+        if(latest!=null && status.started-latest.started<=0) return latest;
+        latest=status;
         SharedPreferences prefs=c.getSharedPreferences("monitor",MODE_PRIVATE);
         boolean online=status.connected();
         if(prefs.contains("online") && prefs.getBoolean("online",false)!=online)
@@ -64,6 +68,7 @@ public final class MonitorJob extends JobService {
             if(notify(c,3,"An update is ready to install")) edit.putInt("notified",status.version);
         }
         edit.apply();
+        return status;
     }
 
     private static boolean notify(Context c,int id,String message) {
