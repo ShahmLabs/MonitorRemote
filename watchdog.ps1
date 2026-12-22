@@ -25,6 +25,17 @@ function Test-MonitorRoute([string]$uri) {
         return $r.StatusCode -eq 401
     } catch { return $false }
 }
+function Get-MonitorStatusState($Response) {
+    if ($Response.StatusCode -in 401,403) { return 'auth failed' }
+    if ($Response.StatusCode -ne 200) { return 'status unavailable' }
+    try { $status = ConvertFrom-Json -InputObject $Response.Content -NoEnumerate -AsHashtable -ErrorAction Stop }
+    catch { return 'invalid status' }
+    if ($status -isnot [System.Collections.IDictionary] -or $status.power -isnot [string] -or $status.power -cnotin 'on','off','dim','unknown' -or
+        $status.version -isnot [long] -or $status.version -lt 0 -or $status.changes -isnot [array]) {
+        return 'invalid status'
+    }
+    return 'ready'
+}
 $guard = [IO.File]::Open("$logs\watch.lock",'OpenOrCreate','ReadWrite','None')
 try {
     $prior = $null
@@ -62,17 +73,18 @@ try {
         $hostState = 'unresponsive'
         $owner = Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort 28896 -ErrorAction SilentlyContinue
         if ($owner -and $owner.OwningProcess -ne $processes[0].Id) { $hostState='port conflict' }
-        elseif ($owner -and (Test-MonitorRoute 'http://127.0.0.1:28896/')) {
+        elseif ($owner -and (Test-MonitorRoute 'http://127.0.0.1:28896/status')) {
             $hostState = 'auth failed'
             try {
                 $key = (Get-Content "$dir\remote.key" -Raw).Trim()
-                $r = Invoke-WebRequest http://127.0.0.1:28896/ -Headers @{Authorization="Bearer $key"} -TimeoutSec 4 -NoProxy -MaximumRedirection 0
-                if ($r.StatusCode -eq 200) { $hostState='ready' }
+                $hostState = 'status unavailable'
+                $r = Invoke-WebRequest http://127.0.0.1:28896/status -SkipHttpErrorCheck -Headers @{Authorization="Bearer $key"} -TimeoutSec 4 -NoProxy -MaximumRedirection 0
+                $hostState = Get-MonitorStatusState $r
             } catch { }
         }
     }
     $route = if ($hostState -ne 'ready') { 'unchecked' }
-             elseif (Test-MonitorRoute 'https://pc.example.invalid:9444/') { 'reachable' }
+             elseif (Test-MonitorRoute 'https://pc.example.invalid:9444/status') { 'reachable' }
              else { 'unreachable' }
     $entry = [ordered]@{time=$now; local=$hostState; route=$route; action=$action; tries=$tries; pid=@($processes.Id)}
     $entry | ConvertTo-Json | Set-Content "$state.tmp"
