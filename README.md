@@ -1,5 +1,19 @@
 # Monitor Remote recovery
 
+## Status, alerts and updates
+
+Monitor Remote 1.1 reads the Windows interactive session display state over the existing private HTTPS route on port 9444. Windows reports on, off, dimmed or unknown for the session as a whole. This does not measure individual panel power. The host retains up to 64 transitions in memory and discards them on exit. Run the published host with `dotnet MonitorRemote.dll --probe` to test the display callback and authentication on an ephemeral loopback port with a temporary credential. The probe exposes no power commands.
+
+While visible the app checks every four seconds and backs off to 30 seconds during a connection failure. Only status checks retry. In the background Android schedules a persisted job at 15-minute intervals. Doze and battery restrictions can delay these checks. Allow notifications to see display transitions, outages, recovery and available updates. Short outages between checks may be missed.
+
+Build with `./gradlew.bat :app:assembleRelease`. Sign the APK with the existing Monitor Remote signer and compare `apksigner verify --print-certs` against the installed build. Keep the original signing keystore private. The original Android debug signing identity is required for in-place upgrades. The release build disables debugging. Each APK includes the monitor bearer credential, so never upload it to public services or include it in the handoff. Keep remote.key, build outputs and release files restricted to the owner, Administrators and SYSTEM.
+
+After verifying the signer, application ID and increased version code, publish MonitorRemote.apk under D:\AI\MonitorRemote\release, then write its decimal version code to MonitorRemote.apk.version. On the phone tap Install update. Android may require allowing this installation source first. The app verifies the identity, version and signing certificate before handing the package to Android for confirmation.
+
+For host rollback, suspend CheckMonitorRemote, stop only the installed MonitorRemote process and restore MonitorRemote.dll.before-status over MonitorRemote.dll in the protected installation directory. Re-enable and run CheckMonitorRemote as the signed-in user. The previous host supports on/off only. Remove the published version file to withdraw a release. For Android rollback, publish the previous source with a higher version code and the same signer.
+
+## Windows watchdog
+
 The existing Startup shortcut launches the installed Windows host at sign-in. Run register-watchdog.ps1 in PowerShell 7 under the interactive account to install the separate limited CheckMonitorRemote task. Every two minutes it checks the current session and loopback listener before authenticating locally. The Tailscale Serve check expects an unauthenticated 401. It sends no secret to the proxy and never changes display power.
 
 If the process is absent and port 28896 is free, the task launches the installed WinExe. It permits three attempts in a rolling 30 minutes. A port conflict, authentication error, live unresponsive process or Tailscale failure raises a separate diagnostic without killing a process. Windows notification balloons and a rotating transition log record status changes. See D:\AI\MonitorRemote\logs\health.json and transitions.jsonl. Windows may suppress balloons.
