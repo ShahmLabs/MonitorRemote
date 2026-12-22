@@ -20,7 +20,9 @@ sealed class DisplayState : IDisposable
 
     readonly object panelLock = new();
     readonly EventWaitHandle? dark;
+    readonly Timer? checkWake;
     bool disposed;
+    bool switching;
     bool panelOff;
     string session = "unknown";
 
@@ -29,6 +31,7 @@ sealed class DisplayState : IDisposable
         if (!probe)
         {
             dark = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\MonitorRemotePanelOff");
+            checkWake = new Timer(_ => CheckWake(), null, Timeout.Infinite, Timeout.Infinite);
             lock (panelLock) UpdatePanel(Panel.ReadOrSet() == false);
         }
         var sessionDisplay = new Guid("2b84c20e-ad23-4ddf-93db-05ffbd7efca5");
@@ -47,10 +50,16 @@ sealed class DisplayState : IDisposable
         {
             // This PC maps the case button to display-off and has both display timeouts disabled.
             // Ignore the initial state and never toggle on a Windows input wake.
-            if (dark != null && next == "off" && session is "on" or "dim")
+            if (dark != null && !switching && next == "off" && session is "on" or "dim")
+            {
+                switching = true;
+                // Lighting should follow the press even while the display link is unavailable.
+                if (panelOff) dark.Reset();
+                else dark.Set();
                 ThreadPool.QueueUserWorkItem(_ => ToggleFromCase());
+            }
             session = next;
-            Publish();
+            if (!switching) Publish();
         }
         return 0;
     }
@@ -69,9 +78,21 @@ sealed class DisplayState : IDisposable
         lock (changes)
         {
             panelOff = off;
+            checkWake!.Change(off ? 1500 : Timeout.Infinite, Timeout.Infinite);
             if (off) dark!.Set();
             else dark!.Reset();
             Publish();
+        }
+    }
+
+    // The case button can wake the panel while Windows is still restoring DDC access.
+    void CheckWake()
+    {
+        lock (panelLock)
+        {
+            lock (changes) if (disposed || switching || !panelOff) return;
+            if (Panel.ReadOrSet() == true) UpdatePanel(false);
+            else checkWake!.Change(1500, Timeout.Infinite);
         }
     }
 
@@ -82,7 +103,22 @@ sealed class DisplayState : IDisposable
             if (disposed) return;
             // Restore the Windows video signal so the next press generates another off edge.
             Panel.WakeSession();
-            if (Panel.ReadOrSet(panelOff) == panelOff) UpdatePanel(!panelOff);
+            bool target = panelOff;
+            // Avoid writing during link retraining, then reacquire the handle on retries.
+            Thread.Sleep(400);
+            bool? confirmed = null;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                confirmed = Panel.ReadOrSet(target);
+                if (confirmed == target) break;
+                Thread.Sleep(350);
+            }
+            confirmed ??= Panel.ReadOrSet();
+            lock (changes)
+            {
+                switching = false;
+                UpdatePanel(confirmed.HasValue ? !confirmed.Value : panelOff);
+            }
         }
     }
 
@@ -90,7 +126,14 @@ sealed class DisplayState : IDisposable
     {
         lock (panelLock)
         {
-            if (Panel.ReadOrSet(on) != on) return Results.StatusCode(503);
+            if (on) dark!.Reset();
+            else dark!.Set();
+            if (Panel.ReadOrSet(on) != on)
+            {
+                var current = Panel.ReadOrSet();
+                UpdatePanel(current.HasValue ? !current.Value : panelOff);
+                return Results.StatusCode(503);
+            }
             UpdatePanel(!on);
             return Results.Ok();
         }
@@ -107,6 +150,7 @@ sealed class DisplayState : IDisposable
         lock (panelLock)
         {
             disposed = true;
+            checkWake?.Dispose();
             dark?.Dispose();
         }
         GC.KeepAlive(callback);
