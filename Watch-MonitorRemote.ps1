@@ -1,3 +1,26 @@
+<#
+.SYNOPSIS
+Check the local MonitorRemote host and its private status route.
+.DESCRIPTION
+Check the session, listener and authenticated local status before testing the private route without a credential. Start the installed host only when absent and within the retry budget.
+.EXAMPLE
+.\Watch-MonitorRemote.ps1
+.NOTES
+Name: Watch-MonitorRemote.ps1
+Component: MonitorRemote
+Maintainer: HomeLab
+Execution: PowerShell 7 in the signed-in user session
+Trigger: \HomeLab\Applications\MonitorRemote\CheckMonitorRemote every two minutes
+Parameters: None
+Dependencies: MonitorRemote.exe, NetTCPIP, Windows Forms and Tailscale Serve
+Permissions: Read the installed local credential and write the watchdog directory
+Inputs: Host process, loopback port 28896, status responses and recent restart history
+Outputs: Health snapshot and rotated transition history
+Logging: D:\AI\MonitorRemote\logs\health.json and transitions.jsonl
+ExitCodes: 0 when ready and reachable, 1 on degraded status or an unhandled error
+SideEffects: May start the installed host, write health records and display a transition notification.
+Recovery: Inspect the last transition and port owner. Resolve authentication or route issues before restarting the host.
+#>
 $ErrorActionPreference = 'Stop'
 $dir = 'C:\Program Files\HomeLab\MonitorRemote'
 $exe = "$dir\MonitorRemote.exe"
