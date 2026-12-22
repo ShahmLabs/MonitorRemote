@@ -2,7 +2,7 @@
 
 ## Status, alerts and updates
 
-Monitor Remote 1.1 reads the Windows interactive session display state over the existing private HTTPS route on port 9444. Windows reports on, off, dimmed or unknown for the session as a whole. This does not measure individual panel power. The host retains up to 64 transitions in memory and discards them on exit. Run the published host with `dotnet MonitorRemote.dll --probe` to test the display callback and authentication on an ephemeral loopback port with a temporary credential. The probe exposes no power commands.
+Monitor Remote 1.2 reads the Windows interactive session display state over the existing private HTTPS route on port 9444. Windows reports on, off, dimmed or unknown for the session as a whole. This does not measure individual panel power. The host retains up to 64 transitions in memory and discards them on exit. Run the published host with `dotnet MonitorRemote.dll --probe` to test the display callback and authentication on an ephemeral loopback port with a temporary credential. The probe exposes no power commands.
 
 While visible the app checks every four seconds and backs off to 30 seconds during a connection failure. Only status checks retry. In the background Android schedules a persisted job at 15-minute intervals. Doze and battery restrictions can delay these checks. Allow notifications to see display transitions, outages, recovery and available updates. Short outages between checks may be missed.
 
@@ -21,3 +21,9 @@ If the process is absent and port 28896 is free, the task launches the installed
 For maintenance disable CheckMonitorRemote under \HomeLab\Applications\MonitorRemote\ before closing the host, then re-enable it. Unregister only that task to revert to the original startup behavior.
 
 On 22 December 2026 the host was missing while Serve still pointed to port 28896. The original exit reason was not available in Application crash events. After deliberate termination of the verified host process, manually triggering the registered task restored both probes in about five seconds. This excludes the normal two-minute polling interval. The gateway stayed healthy and AWAC kept the same 4B residency epoch.
+
+## Credential rotation · 22 December 2026
+
+Version 1.2 (code 3) uses the rotated key. Loopback and Tailscale both returned 401 to the previous credential and 200 to the new one. The signed APK served through the private route matched the USB-installed release. Existing installations with the retired key cannot download updates through the authenticated endpoint. Install the new signed APK over USB. To revert application code, rebuild it with the current key and a higher version code. Keep the retired key invalid.
+
+The MonitorRemote project and D:/AI/MonitorRemote both restrict inherited access to the owner, Administrators and SYSTEM. Keep those permissions when restoring. Before publishing verify the build tree, local keys and release directory have no additional grants. Never copy a release to a shared location.
