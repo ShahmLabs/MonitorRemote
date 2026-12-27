@@ -20,7 +20,7 @@ public final class MonitorJob extends JobService {
     @Override public boolean onStartJob(JobParameters params) {
         active=params;
         new Thread(()->{
-            Remote.Status status=Remote.check();
+            Remote.Status status=Remote.check(this);
             new android.os.Handler(getMainLooper()).post(()->{
                 if(active!=params) return;
                 active=null;

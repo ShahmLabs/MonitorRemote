@@ -10,14 +10,18 @@ import java.util.Arrays;
 import javax.net.ssl.HttpsURLConnection;
 
 final class Remote {
-    private static HttpsURLConnection open(String path, boolean post) throws IOException {
-        URL url=new URL("https://pc.example.invalid:9444/"+path);
+    private static HttpsURLConnection open(Context context, String path, boolean post) throws IOException {
+        android.content.SharedPreferences prefs=context.getSharedPreferences("connection",Context.MODE_PRIVATE);
+        String host=prefs.getString("host","");
+        String key=prefs.getString("key","");
+        if (host.isEmpty() || key.isEmpty()) throw new IOException("Set up connection first");
+        URL url=new URL("https://"+host+":9444/"+path);
         HttpsURLConnection c=(HttpsURLConnection)url.openConnection();
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setConnectTimeout(4500);
         c.setReadTimeout(6500);
-        c.setRequestProperty("Authorization","Bearer "+BuildConfig.KEY);
+        c.setRequestProperty("Authorization","Bearer "+key);
         if (post) {
             c.setRequestMethod("POST");
             c.setDoOutput(true);
@@ -53,11 +57,11 @@ final class Remote {
         }
     }
 
-    static Status check() {
+    static Status check(Context context) {
         long started=System.nanoTime();
         HttpsURLConnection c=null;
         try {
-            c=open("status",false);
+            c=open(context,"status",false);
             int code=c.getResponseCode();
             if (code==404) return new Status(started,"unknown","PC connected · host update required",0,null);
             if (code!=200) return new Status(started,null,error(code),0,null);
@@ -78,10 +82,10 @@ final class Remote {
         return "PC returned HTTP "+code;
     }
 
-    static int command(boolean on) {
+    static int command(Context context,boolean on) {
         HttpsURLConnection c=null;
         try {
-            c=open(on?"on":"off",true);
+            c=open(context,on?"on":"off",true);
             c.getOutputStream().close();
             return c.getResponseCode();
         } catch(IOException e) {
@@ -93,7 +97,7 @@ final class Remote {
         File dir=new File(context.getCacheDir(),"updates");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException();
         File target=new File(dir,"MonitorRemote.apk");
-        HttpsURLConnection c=open("app.apk",false);
+        HttpsURLConnection c=open(context,"app.apk",false);
         try {
             if(c.getResponseCode()!=200) throw new IOException();
             try(InputStream in=c.getInputStream(); OutputStream out=new FileOutputStream(target)) {

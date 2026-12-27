@@ -35,7 +35,9 @@ public class MainActivity extends Activity {
         off.setOnClickListener(v->refresh(false));
         refresh.setOnClickListener(v->refresh(null));
         update.setOnClickListener(v->install());
-        MonitorJob.schedule(this);
+        findViewById(R.id.connection).setOnClickListener(v->configure());
+        if (!getSharedPreferences("connection",MODE_PRIVATE).contains("key")) configure();
+        else MonitorJob.schedule(this);
         if(Build.VERSION.SDK_INT>=33 && !getPreferences(MODE_PRIVATE).getBoolean("asked",false)) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("asked",true).apply();
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);
@@ -58,6 +60,39 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         io.shutdown();
         super.onDestroy();
+    }
+
+    private void configure() {
+        android.content.SharedPreferences prefs=getSharedPreferences("connection",MODE_PRIVATE);
+        LinearLayout fields=new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        int pad=(int)(24*getResources().getDisplayMetrics().density);
+        fields.setPadding(pad,0,pad,0);
+        EditText host=new EditText(this),key=new EditText(this);
+        host.setHint("Server hostname without port");
+        host.setSingleLine();
+        host.setText(prefs.getString("host",""));
+        key.setHint("64-character remote key");
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        fields.addView(host);
+        fields.addView(key);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("HTTPS connection on port 9444").setView(fields)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",null).show();
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String address=host.getText().toString().trim();
+            String secret=key.getText().toString().trim();
+            if(!android.util.Patterns.DOMAIN_NAME.matcher(address).matches()){
+                host.setError("Enter a hostname or IP address"); return;
+            }
+            if(!secret.matches("[A-Za-z0-9_+/=-]{64}")){
+                key.setError("Enter the server's 64-character key"); return;
+            }
+            prefs.edit().putString("host",address).putString("key",secret).apply();
+            dialog.dismiss();
+            MonitorJob.schedule(this);
+            refresh(null);
+        });
     }
 
     private void controls(boolean enabled) {
@@ -83,8 +118,8 @@ public class MainActivity extends Activity {
             status.setText(command?"Turning on…":"Turning off…");
         }
         io.execute(()->{
-            int code=command==null?0:Remote.command(command);
-            Remote.Status result=Remote.check();
+            int code=command==null?0:Remote.command(this,command);
+            Remote.Status result=Remote.check(this);
             main.post(()->{
                 busy=false;
                 if(isDestroyed()) return;
