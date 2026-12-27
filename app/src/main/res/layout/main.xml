@@ -1,0 +1,31 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#11191D" android:orientation="vertical" android:gravity="center">
+    <ImageView android:layout_width="64dp" android:layout_height="64dp"
+        android:src="@drawable/monitor" android:contentDescription="@null" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/title" android:textSize="28sp" android:textColor="#FFFFFF" />
+    <TextView android:id="@+id/power" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:layout_marginTop="16dp"
+        android:textSize="21sp" android:textColor="#84E6C8"/>
+    <TextView android:id="@+id/status" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:layout_marginBottom="16dp" android:textColor="#B4C4CB"
+        android:minLines="2" android:gravity="center" android:paddingHorizontal="24dp"
+        android:accessibilityLiveRegion="polite" />
+    <Button android:id="@+id/on" android:layout_width="256dp" android:layout_height="72dp"
+        android:backgroundTint="#84E6C8" android:textColor="#10231F"
+        android:text="@string/on" android:textAllCaps="false" android:textSize="19sp" />
+    <Button android:id="@+id/off" android:layout_width="256dp" android:layout_height="72dp"
+        android:layout_marginTop="6dp" android:backgroundTint="#304048" android:textColor="#FFFFFF"
+        android:text="@string/off" android:textAllCaps="false" android:textSize="19sp" />
+    <Button android:id="@+id/refresh" style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content" android:layout_height="48dp"
+        android:text="Refresh" android:textAllCaps="false" android:textColor="#B4C4CB" />
+    <Button android:id="@+id/update" android:layout_width="256dp" android:layout_height="52dp"
+        android:visibility="gone" android:textAllCaps="false" android:text="Install update"
+        android:backgroundTint="#304048" android:textColor="#FFFFFF" />
+    <Button android:id="@+id/connection" style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content" android:layout_height="48dp"
+        android:text="Connection" android:textAllCaps="false" android:textColor="#B4C4CB" />
+</LinearLayout>
