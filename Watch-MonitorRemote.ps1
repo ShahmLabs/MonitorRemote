@@ -94,7 +94,8 @@ try {
     if ($processes.Count -gt 1) { $hostState='duplicate' }
     elseif ($processes.Count -eq 1) {
         $hostState = 'unresponsive'
-        $owner = Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort 28896 -ErrorAction SilentlyContinue
+        # Query just the listener without importing the full NetTCPIP module on every check.
+        $owner = Get-CimInstance -Namespace root/StandardCimv2 -ClassName MSFT_NetTCPConnection -Filter "State=2 AND LocalAddress='127.0.0.1' AND LocalPort=28896" -ErrorAction SilentlyContinue
         if ($owner -and $owner.OwningProcess -ne $processes[0].Id) { $hostState='port conflict' }
         elseif ($owner -and (Test-MonitorRoute 'http://127.0.0.1:28896/status')) {
             $hostState = 'auth failed'
