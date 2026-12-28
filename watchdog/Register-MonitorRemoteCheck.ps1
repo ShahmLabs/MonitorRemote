@@ -28,13 +28,13 @@ Purpose: Check MonitorRemote health and restart a missing host within its retry 
 Component: Applications / MonitorRemote
 Identity: $([Security.Principal.WindowsIdentity]::GetCurrent().Name) (interactive, limited)
 Trigger: Every two minutes. Ignore overlapping runs. Stop after 75 seconds.
-Action: $PSScriptRoot\LaunchMonitorRemoteCheck.vbs -> $PSScriptRoot\Watch-MonitorRemote.ps1
+Action: $PSScriptRoot\..\LaunchMonitorRemoteCheck.vbs -> $PSScriptRoot\Watch-MonitorRemote.ps1
 Dependencies: Windows Script Host, PowerShell 7, installed MonitorRemote host, local credential and Tailscale Serve
 Logging: D:\AI\MonitorRemote\logs\health.json and transitions.jsonl
 Failure and recovery: Inspect the listener, host state and route. Allow at most three starts in 30 minutes. Resolve conflicts or authentication errors before retrying.
 "@
 $principal=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
-$action=New-ScheduledTaskAction -Execute "$env:WINDIR\System32\wscript.exe" -Argument ('//B //NoLogo "' + $PSScriptRoot + '\LaunchMonitorRemoteCheck.vbs"') -WorkingDirectory $PSScriptRoot
+$action=New-ScheduledTaskAction -Execute "$env:WINDIR\System32\wscript.exe" -Argument ('//B //NoLogo "' + $PSScriptRoot + '\..\LaunchMonitorRemoteCheck.vbs"') -WorkingDirectory $PSScriptRoot
 $periodic=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
 $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Seconds 75) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskPath $folder -TaskName CheckMonitorRemote -Description $description -Principal $principal -Settings $settings -Action $action -Trigger $periodic -Force

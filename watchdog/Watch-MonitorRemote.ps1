@@ -22,14 +22,21 @@ SideEffects: May start the installed host, write health records and display a tr
 Recovery: Inspect the last transition and port owner. Resolve authentication or route issues before restarting the host.
 #>
 $ErrorActionPreference = 'Stop'
-$dir = 'C:\Program Files\HomeLab\MonitorRemote'
+$dir = ($env:MONITOR_INSTALL_DIR ?? "$env:ProgramFiles\HomeLab\MonitorRemote")
 $exe = "$dir\MonitorRemote.exe"
-$logs = 'D:\AI\MonitorRemote\logs'
+$logs = ($env:MONITOR_LOG_DIR ?? 'D:\AI\MonitorRemote\logs')
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
 $state = "$logs\health.json"
 $history = "$logs\transitions.jsonl"
 $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+$monitorHost = $env:MONITOR_HOST
+$settings = Join-Path $PSScriptRoot '..\.env'
+if (!$monitorHost -and (Test-Path -LiteralPath $settings)) {
+    $monitorHost = (Get-Content -LiteralPath $settings | Where-Object { $_ -like 'MONITOR_HOST=*' }) -replace '^MONITOR_HOST=', ''
+}
+if ($monitorHost -notmatch '^[a-zA-Z0-9.-]+$' -or !$monitorHost) { throw 'Set MONITOR_HOST to the monitor DNS name' }
+
 function ConvertFrom-MonitorState([string]$json) {
     try { $record = $json | ConvertFrom-Json }
     catch [ArgumentException] { return }
@@ -108,7 +115,7 @@ try {
         }
     }
     $route = if ($hostState -ne 'ready') { 'unchecked' }
-             elseif (Test-MonitorRoute 'https://pc.example.invalid:9444/status') { 'reachable' }
+             elseif (Test-MonitorRoute "https://$($monitorHost):9444/status") { 'reachable' }
              else { 'unreachable' }
     $entry = [ordered]@{time=$now; local=$hostState; route=$route; action=$action; tries=$tries; pid=@($processes.Id)}
     $entry | ConvertTo-Json | Set-Content "$state.tmp"

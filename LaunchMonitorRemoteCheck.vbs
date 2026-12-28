@@ -8,7 +8,7 @@
 ' Parameters: None
 ' Dependencies: WScript.Shell, PowerShell 7 and Watch-MonitorRemote.ps1
 ' Permissions: Read and run the adjacent script under the signed-in account
-' Inputs: The watchdog script alongside this launcher
+' Inputs: The watchdog script in the watchdog folder
 ' Outputs: Child exit status
 ' Logging: Child health snapshot and transition log under D:\AI\MonitorRemote\logs
 ' ExitCodes: Preserves the child exit code. A launch failure raises a script error.
@@ -18,5 +18,5 @@
 Option Explicit
 Dim shell, script
 Set shell = CreateObject("WScript.Shell")
-script = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName) & "\Watch-MonitorRemote.ps1"
+script = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName) & "\watchdog\Watch-MonitorRemote.ps1"
 WScript.Quit shell.Run("""C:\Program Files\PowerShell\7\pwsh.exe"" -NoProfile -NonInteractive -File """ & script & """", 0, True)

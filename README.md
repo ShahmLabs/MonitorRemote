@@ -41,3 +41,5 @@ Version 1.3 (code 4) passed the offline release build and release lint. Twelve J
 ## Historical deployment scripts
 
 [Legacy installers and lighting reloads](deployment/legacy) document earlier upgrades. They target specific build hashes and can stop the host or lighting controller. They require explicit `-Apply` and, for lighting changes, the current controller and GUI process IDs. Keep the hash checks in place. These scripts are separate from the current installation procedure.
+
+Copy [.env.example](.env.example) to .env beside the task launcher. Set MONITOR_HOST to the DNS name only. A process environment variable of the same name takes precedence. The watchdog uses HTTPS on port 9444.
