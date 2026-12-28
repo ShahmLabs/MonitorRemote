@@ -35,3 +35,7 @@ The MonitorRemote project and D:/AI/MonitorRemote both restrict inherited access
 ## Update verification · 22 December 2026
 
 Version 1.3 (code 4) passed the offline release build and release lint. Twelve JVM checks against the release classes covered command and connection messages and late results. The signer, package ID and permissions matched 1.2. The private Tailscale download matched the signed APK and denied an unauthenticated GET. No power command was used. The Galaxy received 1.3 over paired Wireless debugging. Its installed APK hash matched the signed release. A cold launch showed Display on and PC connected. Notifications were permitted and periodic job 9444 was persisted. The owner deferred the physical off/on test. Notification delivery and reconnection after an outage still need confirmation on 1.3. To withdraw the offer for phones on 1.2, restore the private staging/MonitorRemote-1.2.apk and publish version code 3.
+
+## Historical deployment scripts
+
+[Legacy installers and lighting reloads](deployment/legacy) document earlier upgrades. They target specific build hashes and can stop the host or lighting controller. They require explicit `-Apply` and, for lighting changes, the current controller and GUI process IDs. Keep the hash checks in place. These scripts are separate from the current installation procedure.
