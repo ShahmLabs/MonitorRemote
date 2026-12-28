@@ -16,6 +16,8 @@ For host rollback, suspend CheckMonitorRemote, stop only the installed MonitorRe
 
 ## Windows watchdog
 
+Run the registration script from [watchdog](watchdog). Keep the launcher and worker beside it when deploying.
+
 The existing Startup shortcut launches the installed Windows host at sign-in. Run `Register-MonitorRemoteCheck.ps1` in PowerShell 7 under the interactive account to install the separate limited CheckMonitorRemote task. The task calls LaunchMonitorRemoteCheck.vbs, which waits for Watch-MonitorRemote.ps1 and returns its exit code. Every two minutes the worker checks the current session and loopback listener before authenticating locally. The watchdog checks the same /status path as the Android app. It requires a recognized power state, a nonnegative version code and a changes array. It distinguishes failed authentication, an unavailable endpoint and malformed status. The Tailscale Serve check expects an unauthenticated 401 on /status. It sends no secret to the proxy and never changes display power.
 
 A missing or malformed health snapshot triggers a search of the four most recent transition records for valid restart timestamps. The watchdog filters expired attempts as usual and rewrites the snapshot after probing. If all four records are unusable, the attempt history starts empty. To roll back this reader, restore the contents of watchdog.ps1 from c248847 into Watch-MonitorRemote.ps1 after verifying that health.json is valid. No task registration change is needed.
