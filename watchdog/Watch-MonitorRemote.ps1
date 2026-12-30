@@ -140,8 +140,10 @@ try {
             } catch { }
         }
     }
+    $endpoint = if ($combined) { "https://$($monitorHost):9446/home-link/display/status" }
+                else { "https://$($monitorHost):9444/status" }
     $route = if ($hostState -ne 'ready') { 'unchecked' }
-             elseif (Test-MonitorRoute "https://$($monitorHost):9444/status") { 'reachable' }
+             elseif (Test-MonitorRoute $endpoint) { 'reachable' }
              else { 'unreachable' }
     $entry = [ordered]@{time=$now; local=$hostState; route=$route; action=$action; tries=$tries; pid=@($processes.Id)}
     $entry | ConvertTo-Json | Set-Content "$state.tmp"
