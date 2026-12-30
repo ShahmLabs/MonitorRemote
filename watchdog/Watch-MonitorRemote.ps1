@@ -26,6 +26,7 @@ $dir = ($env:MONITOR_INSTALL_DIR ?? "$env:ProgramFiles\HomeLab\MonitorRemote")
 $exe = "$dir\MonitorRemote.exe"
 $coordinator = "$env:LOCALAPPDATA\HomeLab\Coordinator\host\HLV.Coordinator.exe"
 $combined = !$env:MONITOR_INSTALL_DIR -and (Test-Path -LiteralPath "$env:LOCALAPPDATA\HomeLab\Coordinator\monitor.enabled")
+$sessionHost = 'C:\Program Files\HomeLab\Maintenance\Coordinator\HLV.Coordinator.exe'
 if ($combined) { $exe = $coordinator }
 $logs = ($env:MONITOR_LOG_DIR ?? 'D:\AI\MonitorRemote\logs')
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
@@ -50,7 +51,7 @@ function ConvertFrom-MonitorState([string]$json) {
     return $record
 }
 function Get-MonitorHost {
-    Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.SessionId -eq $session }
+    Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session -and ($_.Path -eq $exe -or ($combined -and $_.Path -eq $sessionHost)) }
 }
 function Test-MonitorRoute([string]$uri) {
     try {
@@ -95,12 +96,26 @@ try {
             $tries += $now
             $action = 'start'
             try {
-                $start = [Diagnostics.ProcessStartInfo]::new($exe)
-                $start.UseShellExecute = $false
-                $start.CreateNoWindow = $true
-                $start.WorkingDirectory = Split-Path -Parent $exe
-                if ($combined) { $start.ArgumentList.Add('--with-monitor') }
-                [Diagnostics.Process]::Start($start).Dispose()
+                $owner = $null
+                if ($combined -and (Test-Path -LiteralPath $sessionHost -PathType Leaf)) {
+                    $scheduler = New-Object -ComObject Schedule.Service
+                    $scheduler.Connect()
+                    $task = $scheduler.GetFolder('\HomeLab\AI\OpenCode').GetTask('MonitorSession')
+                    $action = $task.Definition.Actions.Item(1)
+                    if ($action.Path -ieq $sessionHost -and $action.Arguments -ceq '--with-monitor --session-owner') {
+                        $owner = $task
+                    }
+                }
+                if ($owner) {
+                    if ($owner.State -eq 3) { [void]$owner.Run($null) }
+                } else {
+                    $start = [Diagnostics.ProcessStartInfo]::new($exe)
+                    $start.UseShellExecute = $false
+                    $start.CreateNoWindow = $true
+                    $start.WorkingDirectory = Split-Path -Parent $exe
+                    if ($combined) { $start.ArgumentList.Add('--with-monitor') }
+                    [Diagnostics.Process]::Start($start).Dispose()
+                }
                 Start-Sleep -Seconds 2
                 $processes = @(Get-MonitorHost)
             } catch { $hostState='start failed' }
