@@ -51,7 +51,10 @@ function ConvertFrom-MonitorState([string]$json) {
     return $record
 }
 function Get-MonitorHost {
-    Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session -and ($_.Path -eq $exe -or ($combined -and $_.Path -eq $sessionHost)) }
+    Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {
+        $_.SessionId -eq $session -and ($_.Path -eq $exe -or ($combined -and $_.Path -eq $sessionHost)) -and
+            (!$combined -or $_.CommandLine -match '(?:^|\s)"?--with-monitor"?(?:\s|$)')
+    }
 }
 function Test-MonitorRoute([string]$uri) {
     try {
@@ -101,8 +104,8 @@ try {
                     $scheduler = New-Object -ComObject Schedule.Service
                     $scheduler.Connect()
                     $task = $scheduler.GetFolder('\HomeLab\AI\OpenCode').GetTask('MonitorSession')
-                    $action = $task.Definition.Actions.Item(1)
-                    if ($action.Path -ieq $sessionHost -and $action.Arguments -ceq '--with-monitor --session-owner') {
+                    $registered = $task.Definition.Actions.Item(1)
+                    if ($registered.Path -ieq $sessionHost -and $registered.Arguments -ceq '--with-monitor --session-owner') {
                         $owner = $task
                     }
                 }
