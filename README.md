@@ -1,5 +1,7 @@
 # Monitor Remote recovery
 
+**Retired.** [Home Link](https://github.com/ShahmLabs/Assistant) now provides the Android controls. [HomeLab Visualiser](https://github.com/ShahmLabs/HomeLabVisualiser) owns the PC display listener and its independent health check. The current route uses the shared gateway on port 9446. The installation instructions below describe the historical standalone release. Running the old registration script would replace the current check.
+
 ## Status, alerts and updates
 
 Monitor Remote 1.4 uses the private HTTPS route on port 9444. Off puts the primary GF270H in DDC/CI power mode 04 and On restores mode 01. Each command requires hardware confirmation or returns 503. Windows input keeps working. The PC case button is mapped to Turn off the display. Both display timers are disabled on this PC. A Windows session transition to off toggles panel power and restores the Windows video signal for the next press. Other software issuing a Windows display-off command can trigger the same toggle. A keyboard or mouse wake cannot. The OpenRGB controller reads the session event Local\MonitorRemotePanelOff. Otherwise status follows normal Windows display changes. The host reads panel state at startup. The host retains up to 64 transitions in memory and discards them on exit. Run the published host with `dotnet MonitorRemote.dll --probe` to test the display callback and authentication on an ephemeral loopback port with a temporary credential. The probe exposes no power commands.
