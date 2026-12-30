@@ -24,6 +24,9 @@ Recovery: Inspect the last transition and port owner. Resolve authentication or 
 $ErrorActionPreference = 'Stop'
 $dir = ($env:MONITOR_INSTALL_DIR ?? "$env:ProgramFiles\HomeLab\MonitorRemote")
 $exe = "$dir\MonitorRemote.exe"
+$coordinator = "$env:LOCALAPPDATA\HomeLab\Coordinator\host\HLV.Coordinator.exe"
+$combined = !$env:MONITOR_INSTALL_DIR -and (Test-Path -LiteralPath "$env:LOCALAPPDATA\HomeLab\Coordinator\monitor.enabled")
+if ($combined) { $exe = $coordinator }
 $logs = ($env:MONITOR_LOG_DIR ?? 'D:\AI\MonitorRemote\logs')
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
 $state = "$logs\health.json"
@@ -47,7 +50,7 @@ function ConvertFrom-MonitorState([string]$json) {
     return $record
 }
 function Get-MonitorHost {
-    Get-Process -Name MonitorRemote -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.SessionId -eq $session }
+    Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.SessionId -eq $session }
 }
 function Test-MonitorRoute([string]$uri) {
     try {
@@ -92,7 +95,12 @@ try {
             $tries += $now
             $action = 'start'
             try {
-                Start-Process -FilePath $exe -WorkingDirectory $dir -WindowStyle Hidden
+                $start = [Diagnostics.ProcessStartInfo]::new($exe)
+                $start.UseShellExecute = $false
+                $start.CreateNoWindow = $true
+                $start.WorkingDirectory = Split-Path -Parent $exe
+                if ($combined) { $start.ArgumentList.Add('--with-monitor') }
+                [Diagnostics.Process]::Start($start).Dispose()
                 Start-Sleep -Seconds 2
                 $processes = @(Get-MonitorHost)
             } catch { $hostState='start failed' }

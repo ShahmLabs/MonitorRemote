@@ -19,4 +19,4 @@ Option Explicit
 Dim shell, script
 Set shell = CreateObject("WScript.Shell")
 script = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName) & "\watchdog\Watch-MonitorRemote.ps1"
-WScript.Quit shell.Run("""C:\Program Files\PowerShell\7\pwsh.exe"" -NoProfile -NonInteractive -File """ & script & """", 0, True)
+WScript.Quit shell.Run("""C:\Program Files\Python313\pythonw.exe"" -I -S -B -c ""import subprocess as s,sys;sys.exit(s.call(sys.argv[1:], creationflags=s.CREATE_NO_WINDOW))"" ""C:\Program Files\PowerShell\7\pwsh.exe"" -NoProfile -NonInteractive -File """ & script & """", 0, True)
