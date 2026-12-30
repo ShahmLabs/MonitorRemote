@@ -91,24 +91,25 @@ try {
     $hostState = 'missing'
     $processes = @(Get-MonitorHost)
     if (!$processes.Count) {
+        # A display port collision must not block the registered inventory and recovery host.
+        $owner = $null
+        if ($combined -and (Test-Path -LiteralPath $sessionHost -PathType Leaf)) {
+            $scheduler = New-Object -ComObject Schedule.Service
+            $scheduler.Connect()
+            $task = $scheduler.GetFolder('\HomeLab\AI\OpenCode').GetTask('MonitorSession')
+            $registered = $task.Definition.Actions.Item(1)
+            if ($registered.Path -ieq $sessionHost -and $registered.Arguments -ceq '--with-monitor --session-owner') {
+                $owner = $task
+            }
+        }
         if ($tries.Count -ge 3) { $hostState='retry limit' }
-        elseif (!(Test-Path $exe)) { $hostState='missing executable' }
-        elseif ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains 28896) {
+        elseif (!$owner -and !(Test-Path $exe)) { $hostState='missing executable' }
+        elseif (!$owner -and [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains 28896) {
             $hostState='port conflict'
         } else {
             $tries += $now
             $action = 'start'
             try {
-                $owner = $null
-                if ($combined -and (Test-Path -LiteralPath $sessionHost -PathType Leaf)) {
-                    $scheduler = New-Object -ComObject Schedule.Service
-                    $scheduler.Connect()
-                    $task = $scheduler.GetFolder('\HomeLab\AI\OpenCode').GetTask('MonitorSession')
-                    $registered = $task.Definition.Actions.Item(1)
-                    if ($registered.Path -ieq $sessionHost -and $registered.Arguments -ceq '--with-monitor --session-owner') {
-                        $owner = $task
-                    }
-                }
                 if ($owner) {
                     if ($owner.State -eq 3) { [void]$owner.Run($null) }
                 } else {
